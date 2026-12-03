@@ -195,15 +195,13 @@
   .capture-item { width: calc(50% - 5px); min-width: 0; }
   .capture-item img { width: 100%; height: 110px; object-fit: contain; background: #eee; border-radius: 8px; }
   .capture-item button { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .capture-box textarea { width: 100%; min-height: 130px; margin-top: 8px; border: 1px solid #ddd; border-radius: 8px; padding: 10px; font: inherit; font-size: 13px; }
-  .capture-box summary { font-size: 12px; cursor: pointer; }
   .capture-check { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 10px 0; }
   .capture-options { display: grid; gap: 8px; margin: 10px 0; }
   .capture-options label { display: grid; gap: 4px; font-size: 12px; }
   .capture-options select { width: 100%; padding: 9px; border: 1px solid #ddd; border-radius: 8px; font: inherit; }
   @media (max-width: 480px) {
     .form-group { min-width: 100%; }
-    .form-group input, .form-group textarea, .capture-box textarea { font-size: 16px; }
+    .form-group input, .form-group textarea { font-size: 16px; }
   }
 </style>
 </head>
@@ -225,12 +223,13 @@
         <button class="dir-btn" id="btn-invite" onclick="setDir('invite')">단순 초대</button>
         <button class="dir-btn" id="btn-tax" onclick="setDir('tax')">세금계산서</button>
         <button class="dir-btn" id="btn-custom" onclick="setDir('custom')">커스텀</button>
+        <button class="dir-btn" id="btn-weekly" onclick="setDir('weekly')">위클리성수</button>
       </div>
 
     </div>
     <div class="form-divider"></div>
 
-    <section class="capture-box" aria-labelledby="capture-title">
+    <section class="capture-box" id="capture-box" aria-labelledby="capture-title">
       <div class="capture-title" id="capture-title">캡처로 자동 입력</div>
       <p class="capture-help">DM·메일 캡처를 최대 2장 선택하세요. 이미지에서 읽은 정보를 아래 입력란에 채웁니다. 인식 결과는 수정할 수 있어요.</p>
       <input id="capture-files" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
@@ -244,16 +243,17 @@
       <label class="capture-check"><input id="capture-overwrite" type="checkbox"> 이미 입력한 항목도 바꾸기</label>
       <div class="capture-status" id="capture-status" role="status" aria-live="polite">이미지는 서버로 전송하지 않습니다. 첫 실행에는 인식 자료 다운로드가 필요합니다.</div>
       <div class="capture-options" id="capture-options"></div>
-      <details id="capture-details">
-        <summary>인식한 글 확인 / 텍스트로 입력</summary>
-        <textarea id="capture-text" aria-label="인식한 글" placeholder="이미지에서 복사한 글을 여기에 붙여 넣어도 자동 입력할 수 있습니다."></textarea>
-        <button type="button" class="tbtn" id="capture-apply">이 글로 자동 입력</button>
-      </details>
-      <p class="capture-help">흐린 글자·이메일은 잘못 읽힐 수 있으니 확인해주세요. 특이사항은 ‘특이사항:’으로 명시된 내용만 입력합니다.</p>
     </section>
 
+    <div class="form-row" id="weekly-date-row" style="display:none;">
+      <div class="form-group">
+        <label for="f-weekly-date">위클리성수 발행일</label>
+        <input type="date" id="f-weekly-date" oninput="update()">
+      </div>
+    </div>
+
     <!-- Row 2: 수신자 / 소속 / 담당자 -->
-    <div class="form-row">
+    <div class="form-row" id="recipient-row">
       <div class="form-group">
         <label id="lbl-email">수신자 이메일</label>
         <input type="email" id="f-email" placeholder="example@brand.com" oninput="update()">
@@ -269,7 +269,7 @@
     </div>
 
     <!-- Row 3: 행사명 / 특이사항 -->
-    <div class="form-row">
+    <div class="form-row" id="event-row">
       <div class="form-group">
         <label id="lbl-event">행사명</label>
         <input type="text" id="f-event" placeholder="예: 반스 팝업스토어" oninput="update()">
@@ -295,7 +295,7 @@
       </div>
     </div>
   </div>
-  <div style="padding: 0 16px 12px;">
+  <div id="advanced-options" style="padding: 0 16px 12px;">
     <details style="font-size:13px; color:#555;">
       <summary style="cursor:pointer; font-weight:bold; color:#2e7d32; padding:6px 0;">&#9881;&#65039; 고급 옵션 (가격 수정 / SET 숨기기 / 할인 적용)</summary>
       <div style="margin-top:12px; display:flex; flex-direction:column; gap:12px;">
@@ -372,8 +372,8 @@
     </details>
   </div>
   <div class="form-actions">
-    <button class="btn btn-outline-green" onclick="copyTo()"><span id="lbl-btn-to">수신자 복사</span></button>
-    <button class="btn btn-outline-green" onclick="copySubject()"><span id="lbl-btn-subj">제목 복사</span></button>
+    <button class="btn btn-outline-green" id="btn-copy-to" onclick="copyTo()"><span id="lbl-btn-to">수신자 복사</span></button>
+    <button class="btn btn-outline-green" id="btn-copy-subject" onclick="copySubject()"><span id="lbl-btn-subj">제목 복사</span></button>
     <button class="btn btn-green btn-full" onclick="copyBody()"><span id="lbl-btn-body">본문 복사</span></button>
   </div>
 </div>
@@ -383,11 +383,11 @@
     <span class="toolbar-label" id="lbl-preview">미리보기</span>
 
   </div>
-  <div class="to-bar">
+  <div class="to-bar" id="preview-to">
     <span class="to-label" id="lbl-to">수신자</span>
     <span class="to-val" id="to-val">—</span>
   </div>
-  <div class="subject-bar">
+  <div class="subject-bar" id="preview-subject">
     <span class="subject-val" id="subject-val">[Sungsooodong] —</span>
   </div>
   <div class="content" id="email-body" contenteditable="true" style="outline:none;">
@@ -652,6 +652,27 @@ function updateLabels() {
   document.getElementById('closing-text').innerHTML = t.closing;
 }
 
+function weeklyDateLabel(value) {
+  var parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!parts) return '';
+  var date = new Date(value + 'T00:00:00Z');
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) return '';
+  return Number(parts[2]) + '월 ' + Number(parts[3]) + '일(' + '일월화수목금토'[date.getUTCDay()] + ')';
+}
+
+function weeklyEmailBody(dateLabel) {
+  return TX.ko.greetingEmpty
+    + '협업 진행에 감사드립니다.<br><br>'
+    + '추가로, ' + (dateLabel ? dateLabel + '에 발행하는 ' : '') + '위클리성수에도 브랜드를 함께 소개드리고자 합니다.<br>'
+    + '위클리성수는 매주 성수의 팝업과 공간 소식을 전하는 콘텐츠입니다.<br><br>'
+    + '커버 이미지와 첫 번째 소개는 협업가 15만 원(정가 20만 원)에 진행 가능합니다.<br>'
+    + '커버로 진행하시면 위클리성수 게시물이 일주일간 상단에 고정됩니다.<br>'
+    + '일반 소개는 협업가 5만 원(정가 10만 원)에 진행 가능합니다.<br>'
+    + '예시: https://www.instagram.com/p/DZgiUAkExpE/?img_index=1<br><br>'
+    + '관심 있으시면 원하시는 구성을 편하게 말씀 부탁드립니다.<br><br>'
+    + '감사합니다.';
+}
+
 function update() {
   var t = TX[lang];
   var email = gi('f-email');
@@ -718,8 +739,10 @@ function update() {
   } else if (dir === 'custom') {
     var customText = document.getElementById('f-custom').value.trim();
     body += customText ? customText.replace(/\n/g, '<br>') : '(여기에 내용을 입력하세요)';
+  } else if (dir === 'weekly') {
+    body = weeklyEmailBody(weeklyDateLabel(gi('f-weekly-date')));
   }
-  if (showDiscount && dir !== 'tax' && dir !== 'invite') {
+  if (showDiscount && dir !== 'tax' && dir !== 'invite' && dir !== 'weekly') {
     body += '<br><br>' + (lang === 'ko'
       ? '참고로, 요청해주신 <strong>F&amp;B 매장</strong>의 경우 일반 성수 팝업과 성격이 다른 상황을 감안하여<br>아래 제작 비용에서 20% 할인 적용해드리고 있습니다.<br>보시고 함께하고 싶은 내용이 있으면 편하게 말씀주시기 바랍니다.'
       : 'As your F&amp;B project differs from a typical Seongsu pop-up, we are offering a 20% discount on the production fees below.<br>Please feel free to let us know which options you would like to explore together.');
@@ -734,12 +757,18 @@ function update() {
 
 function setDir(d) {
   dir = d;
-  ['btn-in','btn-out','btn-barter','btn-invite','btn-tax','btn-custom'].forEach(function(id) {
+  ['btn-in','btn-out','btn-barter','btn-invite','btn-tax','btn-custom','btn-weekly'].forEach(function(id) {
     document.getElementById(id).classList.remove('active');
   });
   document.getElementById('btn-' + d).classList.add('active');
   document.getElementById('custom-row').style.display = (d === 'custom') ? '' : 'none';
   document.getElementById('catalog-toggle-row').style.display = (d === 'custom') ? '' : 'none';
+  document.getElementById('capture-box').hidden = d !== 'in' && d !== 'out';
+  var weekly = d === 'weekly';
+  document.getElementById('weekly-date-row').style.display = weekly ? '' : 'none';
+  ['recipient-row','event-row','advanced-options','btn-copy-to','btn-copy-subject','preview-to','preview-subject'].forEach(function(id) {
+    document.getElementById(id).style.display = weekly ? 'none' : '';
+  });
   update();
 }
 
@@ -803,6 +832,18 @@ function copySubject() {
 
 function copyBody() {
   var el = document.getElementById('email-body');
+  if (dir === 'weekly') {
+    var text = el.innerText.trim();
+    var msg = TX.ko.toastCopy;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text)
+        .then(function() { showToast(msg); })
+        .catch(function() { fallback(text, msg); });
+    } else {
+      fallback(text, msg);
+    }
+    return;
+  }
   var range = document.createRange();
   range.selectNodeContents(el);
   var sel = window.getSelection();
@@ -818,7 +859,7 @@ function copyBody() {
 }
 
 function resetForm() {
-  ['f-email','f-company','f-name','f-event','f-note','f-custom'].forEach(function(id) {
+  ['f-email','f-company','f-name','f-event','f-note','f-custom','f-weekly-date'].forEach(function(id) {
     document.getElementById(id).value = '';
   });
   var defaults = {"p-feed1": "20만원", "p-feed2": "30만원", "p-feed3": "50만원", "p-feed4": "60만원", "p-feed5": "70만원", "p-reels1": "50만원", "p-reels2": "80만원", "p-reels3": "90만원"};
@@ -837,7 +878,7 @@ function fallback(text, msg) {
   el.style.cssText = 'position:fixed;opacity:0;top:0;left:0;';
   document.body.appendChild(el);
   el.focus(); el.select();
-  try { document.execCommand('copy'); showToast(msg); }
+  try { showToast(document.execCommand('copy') ? msg : '복사 실패 — 직접 선택 후 복사해주세요.'); }
   catch(e) { showToast('복사 실패'); }
   document.body.removeChild(el);
 }
@@ -1021,8 +1062,8 @@ function extractCaptureFields(raw) {
   return found;
 }
 
-function applyCaptureText() {
-  const found = extractCaptureFields(capEl('text').value);
+function applyCaptureText(raw) {
+  const found = extractCaptureFields(raw);
   const overwrite = capEl('overwrite').checked;
   const options = capEl('options');
   options.replaceChildren();
@@ -1068,8 +1109,6 @@ function renderCaptureImages() {
   });
   capEl('add').disabled = captureBusy || captureImages.length >= 2;
   capEl('run').disabled = captureBusy || !captureImages.length;
-  capEl('apply').disabled = captureBusy;
-  capEl('text').readOnly = captureBusy;
   capEl('cancel').hidden = !captureBusy;
 }
 
@@ -1111,7 +1150,7 @@ async function recognizeCaptures() {
   capEl('options').replaceChildren();
   captureStatus('인식 도구 준비 중… 첫 실행에는 시간이 걸릴 수 있습니다.');
   let worker = null, index = 0;
-  const timer = setTimeout(() => { if (job === captureJob) cancelCapture('인식 시간이 초과되었습니다. 다시 시도하거나 이미지에서 복사한 글을 붙여 넣어주세요.'); }, 180000);
+  const timer = setTimeout(() => { if (job === captureJob) cancelCapture('인식 시간이 초과되었습니다. 다시 시도해주세요.'); }, 180000);
   try {
     await loadCaptureLibrary();
     if (job !== captureJob) return;
@@ -1142,10 +1181,9 @@ async function recognizeCaptures() {
     await worker.terminate(); worker = null; captureWorker = null;
     if (job !== captureJob) return;
     }
-    capEl('text').value = texts.join('\n\n');
-    applyCaptureText();
+    applyCaptureText(texts.join('\n\n'));
   } catch (error) {
-    if (job === captureJob) captureStatus('인식에 실패했습니다. ' + (error.message || '잠시 후 다시 시도해주세요.') + ' 텍스트 붙여넣기도 사용할 수 있습니다.');
+    if (job === captureJob) captureStatus('인식에 실패했습니다. ' + (error.message || '잠시 후 다시 시도해주세요.'));
   } finally {
     clearTimeout(timer);
     if (worker) { try { await worker.terminate(); } catch (_) {} }
@@ -1174,7 +1212,6 @@ capEl('files').addEventListener('change', event => {
 });
 capEl('run').addEventListener('click', recognizeCaptures);
 capEl('cancel').addEventListener('click', cancelCapture);
-capEl('apply').addEventListener('click', applyCaptureText);
 capEl('undo').addEventListener('click', () => {
   captureUndo.slice().reverse().forEach(change => {
     const input = document.getElementById(change.id);
