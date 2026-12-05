@@ -224,6 +224,7 @@
         <button class="dir-btn" id="btn-tax" onclick="setDir('tax')">세금계산서</button>
         <button class="dir-btn" id="btn-custom" onclick="setDir('custom')">커스텀</button>
         <button class="dir-btn" id="btn-weekly" onclick="setDir('weekly')">위클리성수</button>
+        <button class="dir-btn" id="btn-approval" onclick="setDir('approval')">시안 컨펌</button>
       </div>
 
     </div>
@@ -277,6 +278,20 @@
       <div class="form-group" style="flex:2; min-width:200px;">
         <label id="lbl-note">특이사항</label>
         <input type="text" id="f-note" placeholder="예: 4월 22일 촬영 가능합니다." oninput="update()">
+      </div>
+    </div>
+    <div id="approval-row" style="display:none;">
+      <div class="form-group" style="margin-bottom:14px;">
+        <label id="lbl-approval-media">콘텐츠 유형</label>
+        <div class="toggle-wrap" role="group" aria-labelledby="lbl-approval-media" style="align-self:flex-start;">
+          <button type="button" class="toggle-btn active" id="btn-approval-reels" aria-pressed="true" onclick="setApprovalMedia('reels')">릴스</button>
+          <button type="button" class="toggle-btn" id="btn-approval-photo" aria-pressed="false" onclick="setApprovalMedia('photo')">사진</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="f-approval-text">텍스트</label>
+        <textarea id="f-approval-text" rows="10" placeholder="첫 줄에 제목을 입력하세요.&#10;다음 줄부터 본문을 입력하세요." aria-describedby="approval-help" oninput="update()"></textarea>
+        <div id="approval-help" class="capture-help">첫 줄은 제목으로 굵게 표시됩니다. 영상·사진 파일은 메일에 직접 첨부해 주세요.</div>
       </div>
     </div>
     <div class="form-row" id="custom-row" style="display:none;">
@@ -391,7 +406,7 @@
     <span class="subject-val" id="subject-val">[Sungsooodong] —</span>
   </div>
   <div class="content" id="email-body" contenteditable="true" style="outline:none;">
-    <p id="intro-text"></p>
+    <div id="intro-text" style="margin-bottom:14px;"></div>
     <div id="catalog-section">
       <hr>
       <div id="body-content" style="padding: 0 0 0 30px;"></div>
@@ -401,8 +416,8 @@
       <p id="process-text" style="font-size:13px; color:#555; line-height:1.8;"></p>
       <p id="closing-text" style="margin-top:14px;"></p>
     </div>
-    <hr>
-    <div>
+    <hr id="signature-divider">
+    <div id="signature-section">
       <div class="sig-handle">@sungsooodong</div>
       <div class="sig-tagline" id="sig-tagline"></div>
       <div class="sig-contact">Editor. 장현경 &nbsp;/&nbsp; 010-6412-3365</div>
@@ -418,6 +433,7 @@ var lang = 'ko';
 var showCatalog = true;
 var showSet = true;
 var showDiscount = false;
+var approvalMedia = 'reels';
 
 var feedLinks = ["https://www.instagram.com/p/DLTq05MpCg6", "https://www.instagram.com/p/DJsv_zDugzZ", "https://www.instagram.com/p/DJdD2U6zK3m", "https://www.instagram.com/p/DeA9B_3E4fo/?img_index=1", "https://www.instagram.com/p/DeeLJqiE1ni"];
 var reelsLinks = [
@@ -673,6 +689,34 @@ function weeklyEmailBody(dateLabel) {
     + '감사합니다.';
 }
 
+function approvalEmailBody(recipient, text) {
+  var lines = text.replace(/\r\n?/g, '\n').trim().split('\n');
+  var caption = text.trim() ? '<strong>' + escapeEmailText(lines[0]) + '</strong>'
+    + (lines.length > 1 ? '<br>' + lines.slice(1).map(escapeEmailText).join('<br>') : '') : '&nbsp;';
+  var mediaTitle = approvalMedia === 'photo' ? '사진' : '릴스';
+  var fileTitle = approvalMedia === 'photo' ? '사진' : '영상';
+  var divider = '<hr style="border:0;border-top:1px solid #999;margin:26px 0;">';
+  return '안녕하세요, ' + (recipient || '담당자님') + '.<br>'
+    + '오늘 현장에서 친절히 맞아주셔서 감사합니다.<br>'
+    + '금일 인스타그램 업로드 전 콘텐츠 시안 공유드립니다.'
+    + divider
+    + '<div style="margin-bottom:28px;"><strong>1. ' + mediaTitle + '</strong><br>' + fileTitle + ' 파일 첨부 합니다.</div>'
+    + '<div style="margin-bottom:14px;"><strong>2. 텍스트</strong></div>'
+    + '<table role="presentation" style="width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 48px;font-size:13px;line-height:1.8;">'
+    + '<tbody><tr><td style="border:1px solid #333;padding:10px;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;">' + caption + '</td></tr></tbody></table>'
+    + divider + '피드백 내용 주시면 반영하여 업로드 진행하겠습니다.<br>감사합니다.';
+}
+
+function setApprovalMedia(value) {
+  approvalMedia = value === 'photo' ? 'photo' : 'reels';
+  ['reels', 'photo'].forEach(function(media) {
+    var button = document.getElementById('btn-approval-' + media);
+    button.classList.toggle('active', approvalMedia === media);
+    button.setAttribute('aria-pressed', String(approvalMedia === media));
+  });
+  update();
+}
+
 function update() {
   var t = TX[lang];
   var email = gi('f-email');
@@ -686,6 +730,7 @@ function update() {
   document.getElementById('subject-val').innerHTML = '[성수동라이프] ' + ev + subjSuffix;
   if (dir === 'tax') document.getElementById('subject-val').textContent = '[성수동라이프] 세금계산서 발행 및 비용 지급 자료 안내';
   if (dir === 'invite') document.getElementById('subject-val').textContent = '[성수동라이프] 초대 감사 및 콘텐츠 협업 제안';
+  if (dir === 'approval') document.getElementById('subject-val').textContent = '[성수동라이프] ' + (gi('f-company') ? gi('f-company') + ' ' : '') + '콘텐츠 시안 컨펌 요청';
 
   var greeting;
   if (co || nm) {
@@ -741,8 +786,10 @@ function update() {
     body += customText ? customText.replace(/\n/g, '<br>') : '(여기에 내용을 입력하세요)';
   } else if (dir === 'weekly') {
     body = weeklyEmailBody(weeklyDateLabel(gi('f-weekly-date')));
+  } else if (dir === 'approval') {
+    body = approvalEmailBody([co, nmLabel].filter(Boolean).join(' '), document.getElementById('f-approval-text').value);
   }
-  if (showDiscount && dir !== 'tax' && dir !== 'invite' && dir !== 'weekly') {
+  if (showDiscount && dir !== 'tax' && dir !== 'invite' && dir !== 'weekly' && dir !== 'approval') {
     body += '<br><br>' + (lang === 'ko'
       ? '참고로, 요청해주신 <strong>F&amp;B 매장</strong>의 경우 일반 성수 팝업과 성격이 다른 상황을 감안하여<br>아래 제작 비용에서 20% 할인 적용해드리고 있습니다.<br>보시고 함께하고 싶은 내용이 있으면 편하게 말씀주시기 바랍니다.'
       : 'As your F&amp;B project differs from a typical Seongsu pop-up, we are offering a 20% discount on the production fees below.<br>Please feel free to let us know which options you would like to explore together.');
@@ -753,15 +800,18 @@ function update() {
   var showBody = (dir === 'in' || dir === 'out' || (dir === 'custom' && showCatalog));
   document.getElementById('catalog-section').style.display = showBody ? '' : 'none';
   document.getElementById('process-section').style.display = showBody ? '' : 'none';
+  document.getElementById('signature-divider').style.display = dir === 'approval' ? 'none' : '';
+  document.getElementById('signature-section').style.display = dir === 'approval' ? 'none' : '';
 }
 
 function setDir(d) {
   dir = d;
-  ['btn-in','btn-out','btn-barter','btn-invite','btn-tax','btn-custom','btn-weekly'].forEach(function(id) {
+  ['btn-in','btn-out','btn-barter','btn-invite','btn-tax','btn-custom','btn-weekly','btn-approval'].forEach(function(id) {
     document.getElementById(id).classList.remove('active');
   });
   document.getElementById('btn-' + d).classList.add('active');
   document.getElementById('custom-row').style.display = (d === 'custom') ? '' : 'none';
+  document.getElementById('approval-row').style.display = (d === 'approval') ? '' : 'none';
   document.getElementById('catalog-toggle-row').style.display = (d === 'custom') ? '' : 'none';
   document.getElementById('capture-box').hidden = d !== 'in' && d !== 'out';
   var weekly = d === 'weekly';
@@ -769,6 +819,10 @@ function setDir(d) {
   ['recipient-row','event-row','advanced-options','btn-copy-to','btn-copy-subject','preview-to','preview-subject'].forEach(function(id) {
     document.getElementById(id).style.display = weekly ? 'none' : '';
   });
+  if (d === 'approval') {
+    document.getElementById('event-row').style.display = 'none';
+    document.getElementById('advanced-options').style.display = 'none';
+  }
   update();
 }
 
@@ -859,7 +913,7 @@ function copyBody() {
 }
 
 function resetForm() {
-  ['f-email','f-company','f-name','f-event','f-note','f-custom','f-weekly-date'].forEach(function(id) {
+  ['f-email','f-company','f-name','f-event','f-note','f-custom','f-weekly-date','f-approval-text'].forEach(function(id) {
     document.getElementById(id).value = '';
   });
   var defaults = {"p-feed1": "20만원", "p-feed2": "30만원", "p-feed3": "50만원", "p-feed4": "60만원", "p-feed5": "70만원", "p-reels1": "50만원", "p-reels2": "80만원", "p-reels3": "90만원"};
@@ -869,6 +923,7 @@ function resetForm() {
   });
   setSetVisible(true);
   setDiscountVisible(false);
+  setApprovalMedia('reels');
   update();
 }
 
@@ -1223,4 +1278,5 @@ capEl('undo').addEventListener('click', () => {
 </script>
 </body>
 </html>
+
 
