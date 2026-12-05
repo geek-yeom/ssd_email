@@ -291,7 +291,7 @@
       <div class="form-group">
         <label for="f-approval-text">텍스트</label>
         <textarea id="f-approval-text" rows="10" placeholder="첫 줄에 제목을 입력하세요.&#10;다음 줄부터 본문을 입력하세요." aria-describedby="approval-help" oninput="update()"></textarea>
-        <div id="approval-help" class="capture-help">첫 줄은 제목으로 굵게 표시됩니다. 영상·사진 파일은 메일에 직접 첨부해 주세요.</div>
+        <div id="approval-help" class="capture-help">첫 제목과 빈 줄 다음에 이모티콘으로 시작하는 문단 첫 줄은 굵게 표시됩니다. 영상·사진 파일은 메일에 직접 첨부해 주세요.</div>
       </div>
     </div>
     <div class="form-row" id="custom-row" style="display:none;">
@@ -689,14 +689,18 @@ function weeklyEmailBody(dateLabel) {
     + '감사합니다.';
 }
 
-function approvalEmailBody(recipient, text) {
+function approvalEmailBody(text) {
   var lines = text.replace(/\r\n?/g, '\n').trim().split('\n');
-  var caption = text.trim() ? '<strong>' + escapeEmailText(lines[0]) + '</strong>'
-    + (lines.length > 1 ? '<br>' + lines.slice(1).map(escapeEmailText).join('<br>') : '') : '&nbsp;';
+  var caption = text.trim() ? lines.map(function(line, index) {
+    var paragraphStart = index === 0 || !lines[index - 1].trim();
+    var emojiHeading = /^\s*(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[#*0-9]\uFE0F?\u20E3)/u.test(line);
+    var escaped = escapeEmailText(line);
+    return index === 0 || (paragraphStart && emojiHeading) ? '<strong>' + escaped + '</strong>' : escaped;
+  }).join('<br>') : '&nbsp;';
   var mediaTitle = approvalMedia === 'photo' ? '사진' : '릴스';
   var fileTitle = approvalMedia === 'photo' ? '사진' : '영상';
   var divider = '<hr style="border:0;border-top:1px solid #999;margin:26px 0;">';
-  return '안녕하세요, ' + (recipient || '담당자님') + '.<br>'
+  return '안녕하세요, 담당자님.<br>'
     + '오늘 현장에서 친절히 맞아주셔서 감사합니다.<br>'
     + '금일 인스타그램 업로드 전 콘텐츠 시안 공유드립니다.'
     + divider
@@ -787,7 +791,7 @@ function update() {
   } else if (dir === 'weekly') {
     body = weeklyEmailBody(weeklyDateLabel(gi('f-weekly-date')));
   } else if (dir === 'approval') {
-    body = approvalEmailBody([co, nmLabel].filter(Boolean).join(' '), document.getElementById('f-approval-text').value);
+    body = approvalEmailBody(document.getElementById('f-approval-text').value);
   }
   if (showDiscount && dir !== 'tax' && dir !== 'invite' && dir !== 'weekly' && dir !== 'approval') {
     body += '<br><br>' + (lang === 'ko'
@@ -817,12 +821,8 @@ function setDir(d) {
   var weekly = d === 'weekly';
   document.getElementById('weekly-date-row').style.display = weekly ? '' : 'none';
   ['recipient-row','event-row','advanced-options','btn-copy-to','btn-copy-subject','preview-to','preview-subject'].forEach(function(id) {
-    document.getElementById(id).style.display = weekly ? 'none' : '';
+    document.getElementById(id).style.display = (weekly || d === 'approval') ? 'none' : '';
   });
-  if (d === 'approval') {
-    document.getElementById('event-row').style.display = 'none';
-    document.getElementById('advanced-options').style.display = 'none';
-  }
   update();
 }
 
